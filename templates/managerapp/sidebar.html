@@ -1,0 +1,77 @@
+{% load static %}
+<nav id="sidebar" class="col-md-3 col-lg-2 d-md-block bg-dark sidebar">
+    <div class="position-sticky">
+        <div class="sidebar-header p-4">
+            <div class="logo">
+                <h3 class="text-white">SMARISPRINT</h3>
+            </div>
+            <div class="user-info mt-4">
+                <div class="user-avatar">{{ user.get_full_name|slice:":2"|upper }}</div>
+                <div>
+                    <h5 class="text-white mb-0">{{ user.get_full_name }}</h5>
+                    <small class="text-muted">Manager</small>
+                </div>
+            </div>
+        </div>
+        
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" 
+                   href="{% url 'managerapp:dashboard' %}">
+                    <i class="fas fa-home"></i>
+                    Dashboard
+                </a>
+            </li>
+            <!-- Dans templates/managerapp/sidebar.html -->
+<li class="nav-item">
+    <a class="nav-link {% if request.resolver_match.url_name == 'project_management' %}active{% endif %}" 
+       href="{% url 'managerapp:project_management' %}">
+        <i class="fas fa-project-diagram"></i>
+        Project Management
+    </a>
+</li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'sprint_planning' or request.resolver_match.url_name == 'sprint_detail' %}active{% endif %}" 
+                   href="{% url 'managerapp:sprint_planning' %}">
+                    <i class="fas fa-rocket"></i>
+                    Sprints Management
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'task_management' %}active{% endif %}" 
+                   href="{% url 'managerapp:task_management' %}">
+                    <i class="fas fa-tasks"></i>
+                    Task Management
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'all_employees' %}active{% endif %}" 
+                   href="{% url 'managerapp:all_employees' %}">
+                    <i class="fas fa-user-friends"></i>
+                    All Employees
+                </a>
+            </li>
+            <!-- Dans sidebar.html -->
+<!-- Dans sidebar.html -->
+<li class="nav-item">
+    <a class="nav-link {% if request.resolver_match.url_name == 'all_teams' or request.resolver_match.url_name == 'team_management' %}active{% endif %}" 
+       href="{% url 'managerapp:all_teams' %}">
+        <i class="fas fa-users"></i> All Teams
+    </a>
+</li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" 
+                   href="{% url 'managerapp:profile' %}">
+                    <i class="fas fa-user-tie"></i>
+                    My Profile
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{% url 'core:logout' %}">
+                    <i class="fas fa-sign-out-alt"></i>
+                    Logout
+                </a>
+            </li>
+        </ul>
+    </div>
+</nav>

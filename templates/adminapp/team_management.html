@@ -1,0 +1,896 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - Team Management{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/admin_dashboard.css' %}">
+<style>
+    .team-card {
+        transition: transform 0.2s;
+        border: 1px solid #dee2e6;
+        border-radius: 10px;
+    }
+    
+    .team-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    
+    .member-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background-color: #4361ee;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    
+    .avatar-circle-sm {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+    }
+    
+    .capacity-bar {
+        height: 5px;
+        background-color: #e9ecef;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    .capacity-fill {
+        height: 100%;
+        background-color: #4bb543;
+        transition: width 0.3s;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'adminapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">Team Management</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createTeamModal">
+                        <i class="fas fa-plus"></i> Create Team
+                    </button>
+                </div>
+            </div>
+            
+            {% if messages %}
+            <div class="mb-3">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            <!-- Teams Grid -->
+            <div class="row">
+                {% for team in teams %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card team-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h5 class="card-title mb-1">{{ team.name }}</h5>
+                                    {% if team.department %}
+                                    <small class="text-muted">{{ team.department.name }}</small>
+                                    {% endif %}
+                                </div>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-link" data-bs-toggle="dropdown">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" href="#" onclick="editTeam({{ team.id }})">
+                                            <i class="fas fa-edit me-2"></i>Edit
+                                        </a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="viewTeamDetails({{ team.id }})">
+                                            <i class="fas fa-eye me-2"></i>View Details
+                                        </a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="addMembers({{ team.id }})">
+                                            <i class="fas fa-user-plus me-2"></i>Add Members
+                                        </a></li>
+                                        <li><a class="dropdown-item" href="#" onclick="manageMembers({{ team.id }})">
+                                            <i class="fas fa-users me-2"></i>Manage Members
+                                        </a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-danger" href="#" onclick="deleteTeam({{ team.id }})">
+                                            <i class="fas fa-trash me-2"></i>Delete
+                                        </a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            
+                            <p class="card-text text-muted">{{ team.description|truncatechars:100 }}</p>
+                            
+                            <!-- Capacity Bar -->
+                            <div class="capacity-bar mb-3">
+                                <div class="capacity-fill" style="width: {% widthratio team.members.count team.capacity 100 %}%"></div>
+                            </div>
+                            
+                            <div class="team-info mb-3">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <small class="text-muted">Manager</small>
+                                        <p class="mb-0">
+                                            {% if team.manager %}
+                                            <span class="fw-medium">{{ team.manager.user.get_full_name }}</span>
+                                            {% else %}
+                                            <span class="text-muted fst-italic">No manager</span>
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                    <div class="col-6">
+                                        <small class="text-muted">Capacity</small>
+                                        <p class="mb-0">
+                                            <span class="fw-medium">{{ team.members.count }}</span>/{{ team.capacity }}
+                                            <small class="text-muted">({{ team.members.count|floatformat:0 }}/{{ team.capacity }})</small>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Team Members -->
+                            <div class="team-members mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <small class="text-muted">Members ({{ team.members.count }})</small>
+                                    {% if team.members.count > 0 %}
+                                    <small><a href="#" onclick="manageMembers({{ team.id }})" class="text-decoration-none">Manage</a></small>
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    {% for member in team.members.all|slice:":8" %}
+                                    <div class="member-avatar me-1" 
+                                         data-bs-toggle="tooltip" 
+                                         title="{{ member.user.get_full_name }} - {{ member.job_title|default:member.user_type }}">
+                                        {{ member.user.get_full_name|slice:":2"|upper }}
+                                    </div>
+                                    {% endfor %}
+                                    {% if team.members.count > 8 %}
+                                    <div class="member-avatar bg-secondary text-white" 
+                                         data-bs-toggle="tooltip" 
+                                         title="And {{ team.members.count|add:"-8" }} more">
+                                        +{{ team.members.count|add:"-8" }}
+                                    </div>
+                                    {% endif %}
+                                    {% if team.members.count == 0 %}
+                                    <div class="text-muted fst-italic">No members yet</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            
+                        </div>
+                        <div class="card-footer bg-transparent border-top-0 pt-0">
+                            <small class="text-muted">Created: {{ team.created_at|date:"M d, Y" }}</small>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body text-center py-5">
+                            <i class="fas fa-users fa-4x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Teams Found</h5>
+                            <p class="text-muted">Create your first team to get started!</p>
+                            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTeamModal">
+                                <i class="fas fa-plus"></i> Create First Team
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <!-- Pagination (if needed) -->
+            {% if teams.has_other_pages %}
+            <nav aria-label="Team pagination">
+                <ul class="pagination justify-content-center">
+                    {% if teams.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ teams.previous_page_number }}">Previous</a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for i in teams.paginator.page_range %}
+                    <li class="page-item {% if teams.number == i %}active{% endif %}">
+                        <a class="page-link" href="?page={{ i }}">{{ i }}</a>
+                    </li>
+                    {% endfor %}
+                    
+                    {% if teams.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ teams.next_page_number }}">Next</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </main>
+    </div>
+</div>
+
+<!-- Create Team Modal -->
+<!-- Create Team Modal -->
+<div class="modal fade" id="createTeamModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create New Team</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'adminapp:team_management' %}" id="createTeamForm">
+                {% csrf_token %}
+                <input type="hidden" name="create_team" value="1">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Team Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="name" required 
+                               placeholder="e.g., Development Team, Marketing Team">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="description" rows="3" 
+                                  placeholder="Describe the team's purpose and responsibilities..."></textarea>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Capacity <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" name="capacity" min="1" max="50" 
+                                   value="10" required>
+                            <small class="text-muted">Maximum number of team members</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Team Manager</label>
+                            <select class="form-select" name="manager">
+                                <option value="">Select Manager (Optional)</option>
+                                {% for employee in employees %}
+                                {% if employee.user_type == 'manager' or employee.user_type == 'admin' %}
+                                <option value="{{ employee.id }}">
+                                    {{ employee.user.get_full_name }} ({{ employee.user_type|title }})
+                                </option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Department</label>
+                        <select class="form-select" name="department">
+                            <option value="">Select Department (Optional)</option>
+                            {% for department in departments %}
+                            <option value="{{ department.id }}">{{ department.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <!-- Members Selection Section -->
+                    <div class="mb-3">
+                        <label class="form-label">Team Members</label>
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i> Select employees to add to the team
+                        </div>
+                        
+                        <div class="input-group mb-3">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="teamMemberSearch" 
+                                   placeholder="Search employees...">
+                        </div>
+                        
+                        <div class="member-selection-container" style="max-height: 200px; overflow-y: auto;">
+                            {% for employee in employees %}
+                            <div class="form-check mb-2 member-option">
+                                <input class="form-check-input" type="checkbox" 
+                                       name="member_ids" value="{{ employee.id }}" 
+                                       id="member{{ employee.id }}">
+                                <label class="form-check-label w-100" for="member{{ employee.id }}">
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar-circle-sm bg-primary text-white me-2">
+                                            {{ employee.user.get_full_name|slice:":2"|upper }}
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-medium">{{ employee.user.get_full_name }}</div>
+                                            <small class="text-muted">
+                                                {{ employee.job_title|default:employee.get_user_type_display }}
+                                                {% if employee.department %}
+                                                • {{ employee.department.name }}
+                                                {% endif %}
+                                            </small>
+                                        </div>
+                                        {% if employee.user_type == 'manager' or employee.user_type == 'admin' %}
+                                        <span class="badge bg-warning ms-2">{{ employee.get_user_type_display }}</span>
+                                        {% endif %}
+                                    </div>
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="mt-2">
+                            <small class="text-muted">
+                                <i class="fas fa-check-circle text-success"></i>
+                                Selected: <span id="selectedMembersCount">0</span> members
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-plus"></i> Create Team
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Edit Team Modal -->
+<div class="modal fade" id="editTeamModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Team</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'adminapp:edit_team' 0 %}" id="editTeamForm">
+                {% csrf_token %}
+                <input type="hidden" name="edit_team" value="1">
+                <input type="hidden" id="editTeamId" name="team_id">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Team Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editName" name="name" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="editDescription" name="description" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Capacity <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="editCapacity" name="capacity" min="1" max="50" required>
+                            <small class="text-muted">Current members: <span id="currentMembers">0</span></small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Team Manager</label>
+                            <select class="form-select" id="editManager" name="manager">
+                                <option value="">Select Manager (Optional)</option>
+                                {% for employee in employees %}
+                                {% if employee.user_type == 'manager' or employee.user_type == 'admin' %}
+                                <option value="{{ employee.id }}">
+                                    {{ employee.user.get_full_name }} ({{ employee.user_type|title }})
+                                </option>
+                                {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Department</label>
+                            <select class="form-select" id="editDepartment" name="department">
+                            <option value="">Select Department (Optional)</option>
+                            {% for department in departments %}
+                            <option value="{{ department.id }}">{{ department.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Update Team
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- Add Members Modal -->
+<div class="modal fade" id="addMembersModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Members to Team</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'adminapp:team_management' %}" id="addMembersForm">
+                {% csrf_token %}
+                <input type="hidden" name="add_members" value="1">
+                <input type="hidden" id="teamId" name="team_id">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> Select employees to add to this team
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="searchMembers" 
+                                   placeholder="Search employees by name or department...">
+                        </div>
+                    </div>
+                    
+                    <div class="row" id="membersSelection">
+                        <div class="col-12 text-center py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading employees...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Loading available employees...</p>
+                        </div>
+                    </div>
+                    
+                    <div id="noEmployeesMessage" class="d-none">
+                        <div class="alert alert-warning text-center">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            No available employees to add. All employees might already be in this team.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-user-plus"></i> Add Selected Members
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Manage Members Modal -->
+<div class="modal fade" id="manageMembersModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Manage Team Members</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="manageTeamId">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> View and manage current team members
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover" id="teamMembersTable">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Position</th>
+                                <th>Department</th>
+                                <th>Joined</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teamMembersList">
+                            <!-- Team members will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="noMembersMessage" class="d-none text-center py-4">
+                    <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No Team Members</h5>
+                    <p class="text-muted">This team doesn't have any members yet.</p>
+                    <button class="btn btn-primary" onclick="$('#addMembersModal').modal('show'); $('#manageMembersModal').modal('hide');">
+                        <i class="fas fa-user-plus"></i> Add Members
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="$('#addMembersModal').modal('show'); $('#manageMembersModal').modal('hide');">
+                    <i class="fas fa-user-plus"></i> Add More Members
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Confirm Delete</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="deleteTeamId">
+                <p>Are you sure you want to delete <strong id="deleteTeamName"></strong>?</p>
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle"></i> This action cannot be undone. All team data will be permanently deleted.
+                </div>
+                <p class="mb-0">Type <code>DELETE</code> to confirm:</p>
+                <input type="text" class="form-control mt-2" id="deleteConfirmation" placeholder="Type DELETE here">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn" disabled>
+                    <i class="fas fa-trash"></i> Delete Team
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    tooltips.forEach(tooltip => new bootstrap.Tooltip(tooltip));
+});
+
+// Edit Team Function
+// Edit Team Function
+// Edit Team Function
+function editTeam(teamId) {
+    fetch(`/adminapp/teams/${teamId}/edit/`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            
+            // Update form action URL
+            const form = document.getElementById('editTeamForm');
+            form.action = `/adminapp/teams/${teamId}/edit/`;
+            
+            document.getElementById('editTeamId').value = data.id;
+            document.getElementById('editName').value = data.name;
+            document.getElementById('editDescription').value = data.description || '';
+            document.getElementById('editCapacity').value = data.capacity;
+            document.getElementById('currentMembers').textContent = data.member_count;
+            
+            // Set manager
+            const managerSelect = document.getElementById('editManager');
+            if (managerSelect) {
+                managerSelect.value = data.manager || '';
+            }
+            
+            // Set department
+            const deptSelect = document.getElementById('editDepartment');
+            if (deptSelect) {
+                deptSelect.value = data.department || '';
+            }
+            
+            // Show modal
+            const modal = new bootstrap.Modal(document.getElementById('editTeamModal'));
+            modal.show();
+        })
+        .catch(error => {
+            console.error('Error fetching team details:', error);
+            alert('Error loading team data');
+        });
+}
+
+// Handle edit form submission
+document.getElementById('editTeamForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const teamId = document.getElementById('editTeamId').value;
+    const currentMembers = parseInt(document.getElementById('currentMembers').textContent);
+    const capacity = parseInt(formData.get('capacity'));
+    
+    // Validate capacity
+    if (capacity < currentMembers) {
+        alert(`Capacity cannot be less than current members (${currentMembers})`);
+        return false;
+    }
+    
+    fetch(this.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editTeamModal'));
+            modal.hide();
+            
+            // Show success message and reload
+            alert(data.message || 'Team updated successfully!');
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        } else {
+            alert(data.error || 'Error updating team');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating team');
+    });
+    
+    return false;
+});
+
+// Perform Team Delete - UPDATED VERSION
+function performDeleteTeam(teamId) {
+    const csrftoken = getCookie('csrftoken');
+    
+    fetch(`/adminapp/teams/${teamId}/delete/`, {
+        method: 'POST',  // Changed from DELETE to POST
+        headers: {
+            'X-CSRFToken': csrftoken,
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('deleteConfirmModal'));
+            modal.hide();
+            
+            // Show success message and reload
+            alert(data.message);
+            location.reload();
+        } else {
+            alert(data.error || data.message || 'Error deleting team');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error deleting team');
+    });
+}
+
+// Alternative: Simple delete with confirmation
+function deleteTeam(teamId) {
+    if (confirm('Are you sure you want to delete this team? This action cannot be undone.')) {
+        // Create a form and submit it
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/adminapp/teams/${teamId}/delete/`;
+        
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = getCookie('csrftoken');
+        form.appendChild(csrfInput);
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+// Setup search functionality for members
+function setupSearch() {
+    const searchInput = document.getElementById('searchMembers');
+    searchInput.addEventListener('keyup', function() {
+        const searchTerm = this.value.toLowerCase();
+        const employeeItems = document.querySelectorAll('.employee-item');
+        
+        employeeItems.forEach(item => {
+            const text = item.textContent.toLowerCase();
+            if (text.includes(searchTerm)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
+}
+// Team member search functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('teamMemberSearch');
+    const memberOptions = document.querySelectorAll('.member-option');
+    const selectedCountSpan = document.getElementById('selectedMembersCount');
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            
+            memberOptions.forEach(option => {
+                const text = option.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        });
+    }
+    
+    // Update selected members count
+    function updateSelectedCount() {
+        const selectedCount = document.querySelectorAll('input[name="member_ids"]:checked').length;
+        if (selectedCountSpan) {
+            selectedCountSpan.textContent = selectedCount;
+        }
+    }
+    
+    // Listen for checkbox changes
+    memberOptions.forEach(option => {
+        const checkbox = option.querySelector('input[type="checkbox"]');
+        checkbox.addEventListener('change', updateSelectedCount);
+    });
+    
+    // Initialize count
+    updateSelectedCount();
+    
+    // Form validation for capacity vs selected members
+    document.getElementById('createTeamForm')?.addEventListener('submit', function(e) {
+        const capacity = parseInt(this.querySelector('input[name="capacity"]').value) || 0;
+        const selectedCount = document.querySelectorAll('input[name="member_ids"]:checked').length;
+        
+        if (selectedCount > capacity) {
+            e.preventDefault();
+            alert(`You selected ${selectedCount} members but team capacity is only ${capacity}. Please increase capacity or deselect some members.`);
+        }
+    });
+});
+// Manage Members Function
+function manageMembers(teamId) {
+    document.getElementById('manageTeamId').value = teamId;
+    
+    // Load current members
+    fetch(`/adminapp/teams/${teamId}/details/`)
+        .then(response => response.json())
+        .then(data => {
+            const container = document.getElementById('teamMembersList');
+            const noMembersMsg = document.getElementById('noMembersMessage');
+            
+            if (data.members && data.members.length > 0) {
+                container.innerHTML = '';
+                data.members.forEach(member => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="member-avatar me-2">
+                                    ${member.name.slice(0, 2).toUpperCase()}
+                                </div>
+                                <div>
+                                    <div class="fw-medium">${member.name}</div>
+                                    <small class="text-muted">${member.email}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>${member.job_title || 'N/A'}</td>
+                        <td>${data.department || 'N/A'}</td>
+                        <td>Member</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" 
+                                    onclick="removeMember(${teamId}, ${member.id}, '${member.name}')">
+                                <i class="fas fa-user-minus"></i> Remove
+                            </button>
+                        </td>
+                    `;
+                    container.appendChild(row);
+                });
+                noMembersMsg.classList.add('d-none');
+            } else {
+                container.innerHTML = '';
+                noMembersMsg.classList.remove('d-none');
+            }
+        })
+        .catch(error => {
+            console.error('Error loading team members:', error);
+            document.getElementById('teamMembersList').innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-danger">
+                        Error loading team members
+                    </td>
+                </tr>
+            `;
+        });
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('manageMembersModal'));
+    modal.show();
+}
+
+// Remove Member Function
+function removeMember(teamId, employeeId, employeeName) {
+    if (confirm(`Remove ${employeeName} from this team?`)) {
+        const formData = new FormData();
+        formData.append('team_id', teamId);
+        formData.append('employee_id', employeeId);
+        formData.append('remove_member', '1');
+        formData.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+        
+        fetch('{% url "adminapp:team_management" %}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => {
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert('Error removing member');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error removing member');
+        });
+    }
+}
+
+
+
+// Helper function to get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Form validation for create team
+document.getElementById('createTeamForm')?.addEventListener('submit', function(e) {
+    const capacity = this.querySelector('input[name="capacity"]').value;
+    if (capacity < 1 || capacity > 50) {
+        e.preventDefault();
+        alert('Capacity must be between 1 and 50');
+    }
+});
+
+// Form validation for edit team
+document.getElementById('editTeamForm')?.addEventListener('submit', function(e) {
+    const capacity = this.querySelector('input[name="capacity"]').value;
+    const currentMembers = parseInt(document.getElementById('currentMembers').textContent);
+    
+    if (capacity < currentMembers) {
+        e.preventDefault();
+        alert(`Capacity cannot be less than current members (${currentMembers})`);
+        return;
+    }
+    
+    if (capacity < 1 || capacity > 50) {
+        e.preventDefault();
+        alert('Capacity must be between 1 and 50');
+    }
+});
+</script>
+{% endblock %}

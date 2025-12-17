@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Employee Profile</h2>
+    
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">{{ employee.user.get_full_name|default:employee.user.username }}</h5>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Username:</strong> {{ employee.user.username }}</p>
+                    <p><strong>Email:</strong> {{ employee.user.email|default:"Not provided" }}</p>
+                    <p><strong>User Type:</strong> {{ employee.get_user_type_display|default:"N/A" }}</p>
+                    <p><strong>Department:</strong> {{ employee.department|default:"N/A" }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Position:</strong> {{ employee.position|default:"N/A" }}</p>
+                    <p><strong>Hire Date:</strong> {{ employee.hire_date|date:"Y-m-d"|default:"N/A" }}</p>
+                    <p><strong>Status:</strong> 
+                        {% if employee.user.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-danger">Inactive</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            
+            <div class="mt-3">
+                <a href="{% url 'adminapp:employee_management' %}" class="btn btn-secondary">
+                    Back to Employees
+                </a>
+                {% if request.user.is_superuser %}
+                
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

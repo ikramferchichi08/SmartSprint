@@ -1,0 +1,334 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - All Employees{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'managerapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">All Employees</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="input-group input-group-sm me-2" style="width: 300px;">
+                        <input type="text" class="form-control" placeholder="Search employees..." id="searchInput" value="{{ search_query }}">
+                        <button class="btn btn-outline-secondary" type="button" onclick="performSearch()">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Filters -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <select class="form-select" id="departmentFilter" onchange="applyFilters()">
+                        <option value="">All Departments</option>
+                        {% for department in departments %}
+                        <option value="{{ department.id }}" {% if selected_department == department.id|stringformat:"i" %}selected{% endif %}>
+                            {{ department.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" id="roleFilter" onchange="applyFilters()">
+                        <option value="">All Roles</option>
+                        <option value="admin" {% if selected_user_type == 'admin' %}selected{% endif %}>Admin</option>
+                        <option value="manager" {% if selected_user_type == 'manager' %}selected{% endif %}>Manager</option>
+                        <option value="employee" {% if selected_user_type == 'employee' %}selected{% endif %}>Employee</option>
+                        <option value="tester" {% if selected_user_type == 'tester' %}selected{% endif %}>Tester</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-outline-secondary w-100" onclick="clearFilters()">
+                        <i class="fas fa-times"></i> Clear
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Employees Table -->
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Role</th>
+                                    <th>Department</th>
+                                    <th>Job Title</th>
+                                    <th>Teams</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for employee in employees %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-circle-sm bg-primary text-white me-2">
+                                                {{ employee.user.get_full_name|slice:":2"|upper }}
+                                            </div>
+                                            <div>
+                                                <strong>{{ employee.user.get_full_name }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ employee.user.email }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if employee.user_type == 'admin' %}danger{% elif employee.user_type == 'manager' %}warning{% elif employee.user_type == 'tester' %}info{% else %}secondary{% endif %}">
+                                            {{ employee.get_user_type_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ employee.department.name|default:"-" }}</td>
+                                    <td>{{ employee.job_title }}</td>
+                                    <td>
+                                        {% for team in employee.teams.all|slice:":2" %}
+                                        <span class="badge bg-light text-dark">{{ team.name }}</span>
+                                        {% endfor %}
+                                        {% if employee.teams.count > 2 %}
+                                        <span class="badge bg-secondary">+{{ employee.teams.count|add:"-2" }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if employee.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">Inactive</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary" onclick="viewEmployee({{ employee.id }})">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button class="btn btn-outline-secondary" onclick="messageEmployee({{ employee.id }})">
+                                                <i class="fas fa-envelope"></i>
+                                            </button>
+                                            {% if employee.user_type == 'employee' %}
+                                            <button class="btn btn-outline-success" onclick="assignToTeam({{ employee.id }})">
+                                                <i class="fas fa-users"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center py-4">
+                                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                                        <h5 class="text-muted">No Employees Found</h5>
+                                        <p class="text-muted">Try changing your search or filters</p>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Pagination -->
+                    {% if employees.has_other_pages %}
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination justify-content-center">
+                            {% if employees.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ employees.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_department %}&department={{ selected_department }}{% endif %}{% if selected_user_type %}&user_type={{ selected_user_type }}{% endif %}">Previous</a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in employees.paginator.page_range %}
+                                {% if employees.number == num %}
+                                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                                {% else %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_department %}&department={{ selected_department }}{% endif %}{% if selected_user_type %}&user_type={{ selected_user_type }}{% endif %}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if employees.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ employees.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_department %}&department={{ selected_department }}{% endif %}{% if selected_user_type %}&user_type={{ selected_user_type }}{% endif %}">Next</a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- View Employee Modal -->
+<div class="modal fade" id="employeeModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Employee Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="employeeDetails">
+                <!-- Details will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function performSearch() {
+    const search = document.getElementById('searchInput').value;
+    const department = document.getElementById('departmentFilter').value;
+    const role = document.getElementById('roleFilter').value;
+    
+    let url = '{% url "managerapp:all_employees" %}?';
+    
+    if (search) url += `search=${search}&`;
+    if (department) url += `department=${department}&`;
+    if (role) url += `user_type=${role}&`;
+    
+    window.location.href = url.slice(0, -1); // Remove trailing & or ?
+}
+
+function applyFilters() {
+    performSearch();
+}
+
+function clearFilters() {
+    window.location.href = '{% url "managerapp:all_employees" %}';
+}
+
+function viewEmployee(employeeId) {
+    fetch(`/manager/employees/${employeeId}/details/`)
+        .then(response => response.json())
+        .then(data => {
+            const modalContent = document.getElementById('employeeDetails');
+            modalContent.innerHTML = `
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <div class="avatar-circle-lg bg-primary text-white mb-3 mx-auto">
+                            ${data.initials}
+                        </div>
+                        <h4>${data.name}</h4>
+                        <p class="text-muted">${data.job_title}</p>
+                        
+                        <div class="employee-status mb-3">
+                            <span class="badge bg-${data.is_active ? 'success' : 'danger'}">
+                                ${data.is_active ? 'Active' : 'Inactive'}
+                            </span>
+                            <span class="badge bg-${data.user_type === 'admin' ? 'danger' : data.user_type === 'manager' ? 'warning' : data.user_type === 'tester' ? 'info' : 'secondary'} ms-1">
+                                ${data.user_type_display}
+                            </span>
+                        </div>
+                        
+                        <div class="contact-info">
+                            <p><i class="fas fa-envelope me-2"></i> ${data.email}</p>
+                            ${data.phone ? `<p><i class="fas fa-phone me-2"></i> ${data.phone}</p>` : ''}
+                            ${data.department ? `<p><i class="fas fa-building me-2"></i> ${data.department}</p>` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-8">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h6 class="mb-0">Bio</h6>
+                            </div>
+                            <div class="card-body">
+                                ${data.bio ? `<p>${data.bio}</p>` : '<p class="text-muted">No bio provided.</p>'}
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h6 class="mb-0">Teams</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        ${data.teams.length > 0 ? 
+                                            data.teams.map(team => `<span class="badge bg-light text-dark me-1 mb-1">${team}</span>`).join('') :
+                                            '<p class="text-muted">Not assigned to any team.</p>'
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h6 class="mb-0">Skills</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        ${data.skills.length > 0 ?
+                                            data.skills.map(skill => `<span class="badge bg-info me-1 mb-1">${skill}</span>`).join('') :
+                                            '<p class="text-muted">No skills listed.</p>'
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card mt-3">
+                            <div class="card-header">
+                                <h6 class="mb-0">Recent Tasks</h6>
+                            </div>
+                            <div class="card-body">
+                                ${data.recent_tasks.length > 0 ?
+                                    `<div class="list-group list-group-flush">
+                                        ${data.recent_tasks.map(task => `
+                                            <div class="list-group-item">
+                                                <div class="d-flex justify-content-between">
+                                                    <span>${task.title}</span>
+                                                    <span class="badge bg-${task.status === 'DONE' ? 'success' : task.status === 'IN_PROGRESS' ? 'primary' : 'secondary'}">
+                                                        ${task.status}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>` :
+                                    '<p class="text-muted">No recent tasks.</p>'
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const modal = new bootstrap.Modal(document.getElementById('employeeModal'));
+            modal.show();
+        });
+}
+
+function messageEmployee(employeeId) {
+    const message = prompt('Enter your message:');
+    if (message) {
+        // Send message via AJAX
+        fetch(`/manager/employees/${employeeId}/message/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ message: message })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Message sent successfully!');
+            }
+        });
+    }
+}
+
+function assignToTeam(employeeId) {
+    // Redirect to team assignment page or show modal
+    window.location.href = `/manager/employees/${employeeId}/assign-team/`;
+}
+</script>
+{% endblock %}

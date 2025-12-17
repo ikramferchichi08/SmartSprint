@@ -1,0 +1,635 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load math_filters %}
+
+{% block title %}SMARISPRINT - My Tasks{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/employee_dashboard.css' %}">
+<style>
+    .task-row:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .task-todo { background-color: #fff3cd; }
+    .task-in_progress { background-color: #cce5ff; }
+    .task-review { background-color: #d1ecf1; }
+    .task-done { background-color: #d4edda; }
+    .task-blocked { background-color: #f8d7da; }
+    
+    .bg-urgent { background-color: #dc3545; }
+    .bg-high { background-color: #fd7e14; }
+    .bg-medium { background-color: #ffc107; }
+    .bg-low { background-color: #28a745; }
+    
+    .time-track {
+        font-size: 0.85rem;
+    }
+    
+    .avatar-circle-sm {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'employeeapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">My Tasks</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <button class="btn btn-sm btn-outline-secondary me-2" onclick="refreshTasks()">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTimeModal">
+                        <i class="fas fa-clock"></i> Log Time
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Task Filters -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search tasks..." 
+                           value="{{ search_query }}" onkeyup="handleSearch(event)">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" id="statusFilter" onchange="filterByStatus(this.value)">
+                        <option value="">All Status</option>
+                        <option value="TODO" {% if status_filter == 'TODO' %}selected{% endif %}>To Do</option>
+                        <option value="IN_PROGRESS" {% if status_filter == 'IN_PROGRESS' %}selected{% endif %}>In Progress</option>
+                        <option value="REVIEW" {% if status_filter == 'REVIEW' %}selected{% endif %}>Review</option>
+                        <option value="DONE" {% if status_filter == 'DONE' %}selected{% endif %}>Done</option>
+                        <option value="BLOCKED" {% if status_filter == 'BLOCKED' %}selected{% endif %}>Blocked</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" id="priorityFilter" onchange="filterByPriority(this.value)">
+                        <option value="">All Priority</option>
+                        <option value="URGENT" {% if priority_filter == 'URGENT' %}selected{% endif %}>Urgent</option>
+                        <option value="HIGH" {% if priority_filter == 'HIGH' %}selected{% endif %}>High</option>
+                        <option value="MEDIUM" {% if priority_filter == 'MEDIUM' %}selected{% endif %}>Medium</option>
+                        <option value="LOW" {% if priority_filter == 'LOW' %}selected{% endif %}>Low</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" id="sortFilter" onchange="sortTasks(this.value)">
+                        <option value="due_date" {% if sort_by == 'due_date' %}selected{% endif %}>Sort by Due Date</option>
+                        <option value="priority" {% if sort_by == 'priority' %}selected{% endif %}>Sort by Priority</option>
+                        <option value="created" {% if sort_by == 'created' %}selected{% endif %}>Sort by Created</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-outline-secondary w-100" onclick="clearFilters()">
+                        <i class="fas fa-times"></i> Clear Filters
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Task List -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-body">
+                            {% if tasks %}
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Task</th>
+                                            <th>Sprint</th>
+                                            <th>Priority</th>
+                                            <th>Due Date</th>
+                                            <th>Status</th>
+                                            <th>Time</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for task in tasks %}
+                                        <tr class="task-row task-{{ task.status|lower }}" data-task-id="{{ task.id }}">
+                                            <td>
+                                                <div>
+                                                    <strong>{{ task.title }}</strong>
+                                                    <br>
+                                                    <small class="text-muted">{{ task.description|truncatechars:100 }}</small>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {% if task.sprint %}
+                                                {{ task.sprint.name }}
+                                                {% else %}
+                                                <span class="text-muted">No sprint</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-{{ task.priority|lower }}">
+                                                    {{ task.priority }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {% if task.due_date %}
+                                                <span class="{% if task.is_overdue %}text-danger{% endif %}">
+                                                    {{ task.due_date|date:"M d, Y" }}
+                                                    {% if task.is_overdue %}
+                                                    <br>
+                                                    <small class="text-danger">Overdue</small>
+                                                    {% endif %}
+                                                </span>
+                                                {% else %}
+                                                <span class="text-muted">No due date</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="dropdown">
+                                                    <button class="btn btn-sm btn-{{ task.status|lower }} dropdown-toggle" 
+                                                            type="button" data-bs-toggle="dropdown">
+                                                        {{ task.get_status_display }}
+                                                    </button>
+                                                    <ul class="dropdown-menu">
+                                                        <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'TODO')">To Do</a></li>
+                                                        <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'IN_PROGRESS')">In Progress</a></li>
+                                                        <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'REVIEW')">Review</a></li>
+                                                        <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'DONE')">Done</a></li>
+                                                        <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'BLOCKED')">Blocked</a></li>
+                                                    </ul>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="time-track">
+                                                    <small>Est: {{ task.estimated_hours }}h</small>
+                                                    <br>
+                                                    <small>Act: {{ task.actual_hours }}h</small>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <button class="btn btn-outline-primary" onclick="viewTaskDetails({{ task.id }})">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-warning" onclick="logTime({{ task.id }})">
+                                                        <i class="fas fa-clock"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-info" onclick="addComment({{ task.id }})">
+                                                        <i class="fas fa-comment"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-tasks fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Tasks Found</h5>
+                                <p class="text-muted">You don't have any tasks matching your filters.</p>
+                                <button class="btn btn-primary" onclick="clearFilters()">
+                                    Clear Filters
+                                </button>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Task Statistics -->
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Task Progress</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="progress-stats">
+                                {% for status_code, status_name in status_choices %}
+                                {% with count=tasks_by_status|get_item:status_code|default:0 %}
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>{{ status_name }}</span>
+                                    <span>{{ count }}</span>
+                                </div>
+                                <div class="progress mb-3" style="height: 10px;">
+                                    <div class="progress-bar bg-{{ status_code|lower }}" 
+                                         style="width: {% if total_tasks > 0 %}{{ count|divide:total_tasks|multiply:100 }}{% else %}0{% endif %}%"></div>
+                                </div>
+                                {% endwith %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Time Tracking</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="time-stats">
+                                <div class="text-center mb-4">
+                                    <div class="display-4">{{ total_estimated_hours|floatformat:1 }}h</div>
+                                    <small class="text-muted">Total Estimated Hours</small>
+                                </div>
+                                
+                                <div class="row text-center">
+                                    <div class="col-4">
+                                        <div class="h4">{{ total_actual_hours|floatformat:1 }}h</div>
+                                        <small class="text-muted">Logged</small>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="h4">{{ remaining_hours|floatformat:1 }}h</div>
+                                        <small class="text-muted">Remaining</small>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="h4">{{ completion_percentage|floatformat:1 }}%</div>
+                                        <small class="text-muted">Complete</small>
+                                    </div>
+                                </div>
+                                
+                                <div class="progress mt-3" style="height: 20px;">
+                                    <div class="progress-bar bg-success" style="width: {{ completion_percentage|default:0 }}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- View Task Modal -->
+<div class="modal fade" id="viewTaskModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Task Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="taskDetailsContent">
+                <!-- Task details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Log Time Modal -->
+<div class="modal fade" id="addTimeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Log Time</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="logTimeForm">
+                {% csrf_token %}
+                <input type="hidden" name="task_id" id="logTaskId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select Task</label>
+                        <select class="form-select" id="timeTaskSelect" required>
+                            <option value="">Select a task</option>
+                            {% for task in tasks %}
+                            {% if task.status != 'DONE' %}
+                            <option value="{{ task.id }}">{{ task.title }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Hours Worked</label>
+                        <input type="number" class="form-control" id="hoursWorked" min="0.5" max="24" step="0.5" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Date</label>
+                        <input type="date" class="form-control" id="workDate" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="workDescription" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Log Time</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Comment Modal -->
+<div class="modal fade" id="addCommentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Comment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addCommentForm">
+                {% csrf_token %}
+                <input type="hidden" id="commentTaskId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Comment</label>
+                        <textarea class="form-control" id="commentText" rows="4" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Comment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Update Task Status Modal -->
+<div class="modal fade" id="updateStatusModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Task Status</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="updateStatusForm">
+                {% csrf_token %}
+                <input type="hidden" id="statusTaskId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">New Status</label>
+                        <select class="form-select" id="newStatus" required>
+                            <option value="">Select status</option>
+                            <option value="TODO">To Do</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="REVIEW">Review</option>
+                            <option value="DONE">Done</option>
+                            <option value="BLOCKED">Blocked</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Hours Worked (if any)</label>
+                        <input type="number" class="form-control" id="statusHours" min="0" step="0.5">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Comments</label>
+                        <textarea class="form-control" id="statusComments" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Status</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Navigation functions
+function filterByStatus(status) {
+    const params = new URLSearchParams(window.location.search);
+    if (status) params.set('status', status);
+    else params.delete('status');
+    window.location.href = `${window.location.pathname}?${params.toString()}`;
+}
+
+function filterByPriority(priority) {
+    const params = new URLSearchParams(window.location.search);
+    if (priority) params.set('priority', priority);
+    else params.delete('priority');
+    window.location.href = `${window.location.pathname}?${params.toString()}`;
+}
+
+function sortTasks(sortBy) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('sort_by', sortBy);
+    window.location.href = `${window.location.pathname}?${params.toString()}`;
+}
+
+function handleSearch(event) {
+    if (event.key === 'Enter') {
+        const search = document.getElementById('searchInput').value;
+        const params = new URLSearchParams(window.location.search);
+        if (search) params.set('search', search);
+        else params.delete('search');
+        window.location.href = `${window.location.pathname}?${params.toString()}`;
+    }
+}
+
+function clearFilters() {
+    window.location.href = '{% url "employeeapp:tasks" %}';
+}
+
+function refreshTasks() {
+    location.reload();
+}
+
+// Task actions
+function updateTaskStatus(taskId, newStatus) {
+    if (confirm('Update task status?')) {
+        const formData = new FormData();
+        formData.append('status', newStatus);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        
+        fetch(`/employee/tasks/${taskId}/update/`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => {
+            if (response.ok) {
+                location.reload();
+            }
+        });
+    }
+}
+
+// Create a task details function without making an API call
+function viewTaskDetails(taskId) {
+    // Find the task in the current page context
+    const taskRow = document.querySelector(`tr[data-task-id="${taskId}"]`);
+    if (!taskRow) {
+        alert('Task details not available');
+        return;
+    }
+    
+    // Extract task details from the row
+    const taskTitle = taskRow.querySelector('strong').textContent;
+    const taskDescription = taskRow.querySelector('.text-muted').textContent;
+    const sprint = taskRow.querySelector('td:nth-child(2)').textContent.trim();
+    const priority = taskRow.querySelector('.badge.bg-').textContent.trim();
+    const dueDate = taskRow.querySelector('td:nth-child(4)').textContent.trim();
+    const status = taskRow.querySelector('.dropdown-toggle').textContent.trim();
+    
+    // Display in modal
+    const modalContent = document.getElementById('taskDetailsContent');
+    modalContent.innerHTML = `
+        <div class="row">
+            <div class="col-md-8">
+                <h4>${taskTitle}</h4>
+                <p class="text-muted">${taskDescription}</p>
+                
+                <div class="task-meta mb-4">
+                    <div class="row">
+                        <div class="col-6">
+                            <strong>Sprint:</strong>
+                            <p>${sprint}</p>
+                        </div>
+                        <div class="col-6">
+                            <strong>Due Date:</strong>
+                            <p>${dueDate}</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <h5>Task Information</h5>
+                <div class="row mb-4">
+                    <div class="col-6">
+                        <strong>Priority:</strong>
+                        <div class="mt-1">
+                            <span class="badge bg-${priority.toLowerCase()}">
+                                ${priority}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <strong>Current Status:</strong>
+                        <div class="mt-1">
+                            <span class="badge bg-${status.toLowerCase().replace(' ', '_')}">
+                                ${status}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    const modal = new bootstrap.Modal(document.getElementById('viewTaskModal'));
+    modal.show();
+}
+function logTime(taskId) {
+    if (taskId) {
+        document.getElementById('logTaskId').value = taskId;
+        document.getElementById('timeTaskSelect').value = taskId;
+    }
+    
+    // Set default date to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('workDate').value = today;
+    
+    const modal = new bootstrap.Modal(document.getElementById('addTimeModal'));
+    modal.show();
+}
+
+function addComment(taskId) {
+    document.getElementById('commentTaskId').value = taskId;
+    const modal = new bootstrap.Modal(document.getElementById('addCommentModal'));
+    modal.show();
+}
+
+// Form submissions
+document.getElementById('logTimeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const taskId = document.getElementById('logTaskId').value || document.getElementById('timeTaskSelect').value;
+    const hours = document.getElementById('hoursWorked').value;
+    const date = document.getElementById('workDate').value;
+    const description = document.getElementById('workDescription').value;
+    
+    const formData = new FormData();
+    formData.append('task_id', taskId);
+    formData.append('hours', hours);
+    formData.append('date', date);
+    formData.append('description', description);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    formData.append('log_time', '1');
+    
+    fetch(`/employee/tasks/${taskId}/log-time/`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Time logged successfully!');
+            const modal = bootstrap.Modal.getInstance(document.getElementById('addTimeModal'));
+            modal.hide();
+            location.reload();
+        } else {
+            alert('Error logging time: ' + (data.message || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error logging time');
+    });
+});
+
+document.getElementById('addCommentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const taskId = document.getElementById('commentTaskId').value;
+    const comment = document.getElementById('commentText').value;
+    
+    const formData = new FormData();
+    formData.append('task_id', taskId);
+    formData.append('comment', comment);
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    formData.append('add_comment', '1');
+    
+    fetch(`/employee/tasks/${taskId}/add-comment/`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Comment added successfully!');
+            const modal = bootstrap.Modal.getInstance(document.getElementById('addCommentModal'));
+            modal.hide();
+            location.reload();
+        } else {
+            alert('Error adding comment: ' + (data.message || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error adding comment');
+    });
+});
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Set default work date to today
+    const today = new Date().toISOString().split('T')[0];
+    const workDate = document.getElementById('workDate');
+    if (workDate && !workDate.value) {
+        workDate.value = today;
+    }
+    
+    // Initialize tooltips
+    const tooltips = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltips.map(function(tooltip) {
+        return new bootstrap.Tooltip(tooltip);
+    });
+});
+</script>
+{% endblock %}

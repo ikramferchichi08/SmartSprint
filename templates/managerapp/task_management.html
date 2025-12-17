@@ -1,0 +1,1029 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - Task Management{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Kanban Board Styles */
+    .kanban-board {
+        overflow-x: auto;
+        padding-bottom: 10px;
+    }
+    
+    .kanban-column {
+        min-width: 280px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        margin: 0 5px;
+        height: calc(100vh - 300px);
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .column-header {
+        padding: 15px;
+        color: white;
+        border-radius: 8px 8px 0 0;
+        font-weight: 600;
+    }
+    
+    .column-body {
+        flex: 1;
+        padding: 10px;
+        overflow-y: auto;
+        min-height: 200px;
+        transition: background-color 0.3s;
+    }
+    
+    .column-body.drag-over {
+        background-color: rgba(67, 97, 238, 0.1);
+        border: 2px dashed #4361ee;
+    }
+    
+    .task-card {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        border-left: 4px solid;
+        cursor: move;
+        transition: all 0.3s ease;
+    }
+    
+    .task-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    .task-card.todo { border-left-color: #6c757d; }
+    .task-card.in_progress { border-left-color: #4361ee; }
+    .task-card.review { border-left-color: #ffc107; }
+    .task-card.done { border-left-color: #28a745; }
+    .task-card.blocked { border-left-color: #dc3545; }
+    
+    .task-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 10px;
+    }
+    
+    .task-title {
+        font-weight: 600;
+        margin: 0;
+        font-size: 14px;
+        flex: 1;
+        color: #2c3e50;
+    }
+    
+    .priority-badge {
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+    }
+    
+    .badge.urgent { background-color: #dc3545; }
+    .badge.high { background-color: #fd7e14; }
+    .badge.medium { background-color: #4361ee; }
+    .badge.low { background-color: #6c757d; }
+    
+    .task-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+    }
+    
+    .meta-item {
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        color: #6c757d;
+    }
+    
+    .meta-item i {
+        margin-right: 4px;
+    }
+    
+    .assignee-avatar {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: #4361ee;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 600;
+    }
+    
+    .task-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #e9ecef;
+    }
+    
+    .task-actions {
+        display: flex;
+        gap: 5px;
+    }
+    
+    .btn-task-action {
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    
+    /* Statistics Cards */
+    .stats-card {
+        border-radius: 10px;
+        border: none;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        transition: transform 0.3s;
+    }
+    
+    .stats-card:hover {
+        transform: translateY(-3px);
+    }
+    
+    .stats-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #2c3e50;
+    }
+    
+    /* Progress Ring */
+    .progress-ring {
+        width: 100px;
+        height: 100px;
+        margin: 0 auto;
+    }
+    
+    .progress-ring-circle {
+        transform: rotate(-90deg);
+        transform-origin: 50% 50%;
+    }
+    
+    /* Filters */
+    .filter-section {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    /* Empty State */
+    .empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        color: #6c757d;
+    }
+    
+    .empty-state i {
+        font-size: 48px;
+        margin-bottom: 15px;
+        opacity: 0.5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'managerapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <!-- Header -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <div>
+                    <h1 class="h2">Task Management</h1>
+                    <p class="text-muted">Manage and track all tasks across your teams</p>
+                </div>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#createTaskModal">
+                        <i class="fas fa-plus"></i> New Task
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="exportTasks()">
+                        <i class="fas fa-download"></i> Export
+                    </button>
+                </div>
+            </div>
+            
+           <!-- Statistics Overview -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted">Total Tasks</h6>
+                        <h2 class="stats-value mb-0">{{ total_tasks }}</h2>
+                    </div>
+                    <div class="text-primary">
+                        <i class="fas fa-tasks fa-2x"></i>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <small class="text-muted">Active: {{ active_tasks_count }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted">Completion Rate</h6>
+                        <h2 class="stats-value mb-0">{{ completion_rate|floatformat:1 }}%</h2>
+                    </div>
+                    <div class="text-success">
+                        <i class="fas fa-chart-line fa-2x"></i>
+                    </div>
+                </div>
+                <div class="progress mt-2" style="height: 6px;">
+                    <div class="progress-bar bg-success" style="width: {{ completion_rate }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted">Overdue Tasks</h6>
+                        <h2 class="stats-value mb-0 text-danger">{{ overdue_tasks }}</h2>
+                    </div>
+                    <div class="text-danger">
+                        <i class="fas fa-exclamation-triangle fa-2x"></i>
+                    </div>
+                </div>
+                {% if overdue_tasks > 0 %}
+                <small class="text-danger mt-2 d-block">Needs attention</small>
+                {% else %}
+                <small class="text-success mt-2 d-block">All on schedule</small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title text-muted">Avg. Hours</h6>
+                        <h2 class="stats-value mb-0">
+                            {{ avg_hours|floatformat:1 }}
+                        </h2>
+                    </div>
+                    <div class="text-info">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+                <small class="text-muted mt-2 d-block">Per task</small>
+            </div>
+        </div>
+    </div>
+</div>
+            
+            <!-- Filters -->
+            <div class="filter-section">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" id="searchTasks" placeholder="Search tasks...">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select" id="filterStatus">
+                            <option value="">All Status</option>
+                            <option value="TODO">To Do</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="REVIEW">Review</option>
+                            <option value="DONE">Done</option>
+                            <option value="BLOCKED">Blocked</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select" id="filterPriority">
+                            <option value="">All Priority</option>
+                            <option value="URGENT">Urgent</option>
+                            <option value="HIGH">High</option>
+                            <option value="MEDIUM">Medium</option>
+                            <option value="LOW">Low</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select" id="filterSprint">
+                            <option value="">All Sprints</option>
+                            {% for sprint in sprints %}
+                            <option value="{{ sprint.id }}">{{ sprint.name|truncatechars:20 }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select" id="filterAssignee">
+                            <option value="">All Assignees</option>
+                            {% for member in team_members %}
+                            <option value="{{ member.id }}">{{ member.user.get_full_name|truncatechars:15 }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary w-100" onclick="applyTaskFilters()">
+                                <i class="fas fa-filter"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                                <i class="fas fa-redo"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Kanban Board -->
+            <div class="kanban-board">
+                <div class="d-flex">
+                    <!-- To Do Column -->
+                    <div class="kanban-column me-2">
+                        <div class="column-header bg-secondary">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0">To Do</h6>
+                                <span class="badge bg-light text-dark" id="todoCount">0</span>
+                            </div>
+                        </div>
+                        <div class="column-body" id="todoColumn" ondrop="drop(event)" ondragover="allowDrop(event)">
+                            {% for task in tasks %}
+                            {% if task.status == 'TODO' %}
+                            <div class="task-card todo" draggable="true" ondragstart="drag(event)" data-task-id="{{ task.id }}" data-task-status="TODO">
+                                <div class="task-header">
+                                    <h6 class="task-title">{{ task.title }}</h6>
+                                    <span class="badge priority-badge {{ task.priority|lower }}">{{ task.priority }}</span>
+                                </div>
+                                <p class="small text-muted mb-2">{{ task.description|truncatechars:60 }}</p>
+                                <div class="task-meta">
+                                    {% if task.assignee %}
+                                    <div class="meta-item">
+                                        <div class="assignee-avatar me-1" title="{{ task.assignee.user.get_full_name }}">
+                                            {{ task.assignee.user.first_name.0 }}{{ task.assignee.user.last_name.0 }}
+                                        </div>
+                                        <span>{{ task.assignee.user.first_name }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if task.due_date %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-calendar"></i>
+                                        <span>{{ task.due_date|date:"M d" }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if task.estimated_hours %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-clock"></i>
+                                        <span>{{ task.estimated_hours }}h</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="task-footer">
+                                    <small class="text-muted">#{{ task.id }}</small>
+                                    <div class="task-actions">
+                                        <button class="btn btn-task-action btn-outline-primary btn-sm" onclick="viewTask({{ task.id }})" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-task-action btn-outline-success btn-sm" onclick="quickUpdateStatus({{ task.id }}, 'IN_PROGRESS')" title="Start">
+                                            <i class="fas fa-play"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% empty %}
+                            <div class="empty-state">
+                                <i class="fas fa-clipboard-list"></i>
+                                <p>No tasks in this column</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- In Progress Column -->
+                    <div class="kanban-column me-2">
+                        <div class="column-header bg-primary">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0">In Progress</h6>
+                                <span class="badge bg-light text-dark" id="progressCount">0</span>
+                            </div>
+                        </div>
+                        <div class="column-body" id="progressColumn" ondrop="drop(event)" ondragover="allowDrop(event)">
+                            {% for task in tasks %}
+                            {% if task.status == 'IN_PROGRESS' %}
+                            <div class="task-card in_progress" draggable="true" ondragstart="drag(event)" data-task-id="{{ task.id }}" data-task-status="IN_PROGRESS">
+                                <div class="task-header">
+                                    <h6 class="task-title">{{ task.title }}</h6>
+                                    <span class="badge priority-badge {{ task.priority|lower }}">{{ task.priority }}</span>
+                                </div>
+                                <p class="small text-muted mb-2">{{ task.description|truncatechars:60 }}</p>
+                                <div class="task-meta">
+                                    {% if task.assignee %}
+                                    <div class="meta-item">
+                                        <div class="assignee-avatar me-1" title="{{ task.assignee.user.get_full_name }}">
+                                            {{ task.assignee.user.first_name.0 }}{{ task.assignee.user.last_name.0 }}
+                                        </div>
+                                        <span>{{ task.assignee.user.first_name }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if task.due_date %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-calendar"></i>
+                                        {% if task.is_overdue %}
+                                        <span class="text-danger">{{ task.due_date|date:"M d" }} ⚠️</span>
+                                        {% else %}
+                                        <span>{{ task.due_date|date:"M d" }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% if task.estimated_hours %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-clock"></i>
+                                        <span>{{ task.estimated_hours }}h</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="task-footer">
+                                    <small class="text-muted">#{{ task.id }}</small>
+                                    <div class="task-actions">
+                                        <button class="btn btn-task-action btn-outline-primary btn-sm" onclick="viewTask({{ task.id }})" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-task-action btn-outline-warning btn-sm" onclick="quickUpdateStatus({{ task.id }}, 'REVIEW')" title="Send for Review">
+                                            <i class="fas fa-check-circle"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Review Column -->
+                    <div class="kanban-column me-2">
+                        <div class="column-header bg-warning">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0">Review</h6>
+                                <span class="badge bg-light text-dark" id="reviewCount">0</span>
+                            </div>
+                        </div>
+                        <div class="column-body" id="reviewColumn" ondrop="drop(event)" ondragover="allowDrop(event)">
+                            {% for task in tasks %}
+                            {% if task.status == 'REVIEW' %}
+                            <div class="task-card review" draggable="true" ondragstart="drag(event)" data-task-id="{{ task.id }}" data-task-status="REVIEW">
+                                <div class="task-header">
+                                    <h6 class="task-title">{{ task.title }}</h6>
+                                    <span class="badge priority-badge {{ task.priority|lower }}">{{ task.priority }}</span>
+                                </div>
+                                <p class="small text-muted mb-2">{{ task.description|truncatechars:60 }}</p>
+                                <div class="task-meta">
+                                    {% if task.assignee %}
+                                    <div class="meta-item">
+                                        <div class="assignee-avatar me-1" title="{{ task.assignee.user.get_full_name }}">
+                                            {{ task.assignee.user.first_name.0 }}{{ task.assignee.user.last_name.0 }}
+                                        </div>
+                                        <span>{{ task.assignee.user.first_name }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if task.due_date %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-calendar"></i>
+                                        <span>{{ task.due_date|date:"M d" }}</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div class="task-footer">
+                                    <small class="text-muted">#{{ task.id }}</small>
+                                    <div class="task-actions">
+                                        <button class="btn btn-task-action btn-outline-primary btn-sm" onclick="viewTask({{ task.id }})" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-task-action btn-outline-success btn-sm" onclick="quickUpdateStatus({{ task.id }}, 'DONE')" title="Approve">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                        <button class="btn btn-task-action btn-outline-danger btn-sm" onclick="quickUpdateStatus({{ task.id }}, 'IN_PROGRESS')" title="Reject">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Done Column -->
+                    <div class="kanban-column">
+                        <div class="column-header bg-success">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0">Done</h6>
+                                <span class="badge bg-light text-dark" id="doneCount">0</span>
+                            </div>
+                        </div>
+                        <div class="column-body" id="doneColumn" ondrop="drop(event)" ondragover="allowDrop(event)">
+                            {% for task in tasks %}
+                            {% if task.status == 'DONE' %}
+                            <div class="task-card done" draggable="true" ondragstart="drag(event)" data-task-id="{{ task.id }}" data-task-status="DONE">
+                                <div class="task-header">
+                                    <h6 class="task-title">{{ task.title }}</h6>
+                                    <span class="badge priority-badge {{ task.priority|lower }}">{{ task.priority }}</span>
+                                </div>
+                                <p class="small text-muted mb-2">{{ task.description|truncatechars:60 }}</p>
+                                <div class="task-meta">
+                                    {% if task.assignee %}
+                                    <div class="meta-item">
+                                        <div class="assignee-avatar me-1" title="{{ task.assignee.user.get_full_name }}">
+                                            {{ task.assignee.user.first_name.0 }}{{ task.assignee.user.last_name.0 }}
+                                        </div>
+                                        <span>{{ task.assignee.user.first_name }}</span>
+                                    </div>
+                                    {% endif %}
+                                    <div class="meta-item">
+                                        <i class="fas fa-calendar-check"></i>
+                                        <span>{{ task.updated_at|date:"M d" }}</span>
+                                    </div>
+                                </div>
+                                <div class="task-footer">
+                                    <small class="text-muted">#{{ task.id }}</small>
+                                    <div class="task-actions">
+                                        <button class="btn btn-task-action btn-outline-primary btn-sm" onclick="viewTask({{ task.id }})" title="View">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="row mt-4">
+                <div class="col-md-4">
+                    <div class="card stats-card">
+                        <div class="card-body">
+                            <h6 class="card-title">Task Distribution</h6>
+                            <canvas id="taskDistributionChart" height="150"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="card stats-card h-100">
+                        <div class="card-body">
+                            <h6 class="card-title">Recent Activity</h6>
+                            <div class="activity-feed" id="recentActivity">
+                                <div class="activity-item">
+                                    <i class="fas fa-circle text-success me-2"></i>
+                                    <span>Task "Update documentation" marked as done</span>
+                                    <small class="text-muted float-end">2 min ago</small>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-circle text-primary me-2"></i>
+                                    <span>New task assigned to John Doe</span>
+                                    <small class="text-muted float-end">15 min ago</small>
+                                </div>
+                                <div class="activity-item">
+                                    <i class="fas fa-circle text-warning me-2"></i>
+                                    <span>Task "Fix login bug" sent for review</span>
+                                    <small class="text-muted float-end">1 hour ago</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Create Task Modal -->
+<div class="modal fade" id="createTaskModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create New Task</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'managerapp:task_management' %}" id="createTaskForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Task Title *</label>
+                            <input type="text" class="form-control" name="task_title" required placeholder="Enter task title...">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Priority *</label>
+                            <select class="form-select" name="priority" required>
+                                <option value="LOW">Low</option>
+                                <option value="MEDIUM" selected>Medium</option>
+                                <option value="HIGH">High</option>
+                                <option value="URGENT">Urgent</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description *</label>
+                        <textarea class="form-control" name="task_description" rows="4" required placeholder="Describe the task in detail..."></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Sprint *</label>
+                            <select class="form-select" name="sprint" required>
+                                <option value="">Select Sprint</option>
+                                {% for sprint in sprints %}
+                                <option value="{{ sprint.id }}">{{ sprint.name }} - {{ sprint.team.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Assignee</label>
+                            <select class="form-select" name="assignee" id="assigneeSelect">
+                                <option value="">Unassigned</option>
+                                {% for member in team_members %}
+                                <option value="{{ member.id }}" data-workload="{{ member.assigned_tasks }}">
+                                    {{ member.user.get_full_name }}
+                                    {% if member.assigned_tasks > 0 %}
+                                    <small class="text-muted">({{ member.assigned_tasks }} tasks)</small>
+                                    {% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Estimated Hours</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="estimated_hours" min="0" step="0.5" value="2" placeholder="0.0">
+                                <span class="input-group-text">hours</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Due Date</label>
+                            <input type="date" class="form-control" name="due_date" id="dueDate">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Status</label>
+                            <select class="form-select" name="status">
+                                <option value="TODO">To Do</option>
+                                <option value="IN_PROGRESS">In Progress</option>
+                                <option value="REVIEW">Review</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-plus me-1"></i> Create Task
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Quick View Modal -->
+<div class="modal fade" id="quickViewModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Task Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="quickTaskDetails">
+                <!-- Content loaded via AJAX -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Set default due date to tomorrow
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById('dueDate').valueAsDate = tomorrow;
+    
+    // Update column counts
+    updateColumnCounts();
+    
+    // Initialize task distribution chart
+    initializeTaskChart();
+    
+    // Make columns droppable
+    setupDragAndDrop();
+});
+
+// Drag and Drop Functions
+let draggedTask = null;
+
+function allowDrop(ev) {
+    ev.preventDefault();
+    ev.currentTarget.classList.add('drag-over');
+}
+
+function dragLeave(ev) {
+    ev.currentTarget.classList.remove('drag-over');
+}
+
+function drag(ev) {
+    draggedTask = ev.target;
+    ev.dataTransfer.setData("text", ev.target.dataset.taskId);
+    ev.dataTransfer.effectAllowed = "move";
+}
+
+function drop(ev) {
+    ev.preventDefault();
+    ev.currentTarget.classList.remove('drag-over');
+    
+    const taskId = ev.dataTransfer.getData("text");
+    const column = ev.currentTarget.closest('.kanban-column');
+    const newStatus = getStatusFromColumn(column);
+    
+    if (taskId && newStatus) {
+        updateTaskStatus(taskId, newStatus);
+    }
+}
+
+function getStatusFromColumn(column) {
+    const header = column.querySelector('.column-header').textContent.trim();
+    const statusMap = {
+        'To Do': 'TODO',
+        'In Progress': 'IN_PROGRESS',
+        'Review': 'REVIEW',
+        'Done': 'DONE'
+    };
+    return statusMap[header];
+}
+
+function updateTaskStatus(taskId, newStatus) {
+    fetch(`/manager/task/${taskId}/assign/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: `status=${newStatus}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Task status updated successfully', 'success');
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast('Failed to update task status', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('An error occurred', 'error');
+    });
+}
+
+// Quick status update
+function quickUpdateStatus(taskId, newStatus) {
+    updateTaskStatus(taskId, newStatus);
+}
+
+// View task details
+function viewTask(taskId) {
+    fetch(`/manager/tasks/${taskId}/json/`)
+        .then(response => response.json())
+        .then(data => {
+            const modalBody = document.getElementById('quickTaskDetails');
+            modalBody.innerHTML = `
+                <div class="mb-3">
+                    <h6>${data.title}</h6>
+                    <p class="text-muted small">${data.description}</p>
+                </div>
+                
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted">Status</small>
+                        <div class="badge bg-${data.status.toLowerCase()}">${data.status_display}</div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Priority</small>
+                        <div class="badge bg-${data.priority.toLowerCase()}">${data.priority}</div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted">Assignee</small>
+                        <div>${data.assignee || 'Unassigned'}</div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Due Date</small>
+                        <div>${data.due_date || 'Not set'}</div>
+                    </div>
+                </div>
+                
+                <div class="row mt-2">
+                    <div class="col-6">
+                        <small class="text-muted">Sprint</small>
+                        <div>${data.sprint}</div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Estimated Hours</small>
+                        <div>${data.estimated_hours}h</div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <button class="btn btn-sm btn-primary w-100" onclick="window.location.href='/manager/tasks/${taskId}/update/'">
+                        <i class="fas fa-edit me-1"></i> Edit Task
+                    </button>
+                </div>
+            `;
+            
+            new bootstrap.Modal(document.getElementById('quickViewModal')).show();
+        });
+}
+
+// Filter functions
+function applyTaskFilters() {
+    const search = document.getElementById('searchTasks').value.toLowerCase();
+    const status = document.getElementById('filterStatus').value;
+    const priority = document.getElementById('filterPriority').value;
+    const sprint = document.getElementById('filterSprint').value;
+    const assignee = document.getElementById('filterAssignee').value;
+    
+    document.querySelectorAll('.task-card').forEach(card => {
+        const title = card.querySelector('.task-title').textContent.toLowerCase();
+        const cardStatus = card.dataset.taskStatus;
+        const cardPriority = card.querySelector('.priority-badge').textContent;
+        const cardSprint = card.querySelector('.task-footer small').textContent;
+        
+        let show = true;
+        
+        if (search && !title.includes(search)) {
+            show = false;
+        }
+        
+        if (status && cardStatus !== status) {
+            show = false;
+        }
+        
+        if (priority && cardPriority !== priority) {
+            show = false;
+        }
+        
+        // Additional filters can be added here
+        
+        card.style.display = show ? 'block' : 'none';
+    });
+    
+    updateColumnCounts();
+}
+
+function resetFilters() {
+    document.getElementById('searchTasks').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterPriority').value = '';
+    document.getElementById('filterSprint').value = '';
+    document.getElementById('filterAssignee').value = '';
+    
+    document.querySelectorAll('.task-card').forEach(card => {
+        card.style.display = 'block';
+    });
+    
+    updateColumnCounts();
+}
+
+// Helper functions
+function updateColumnCounts() {
+    document.getElementById('todoCount').textContent = 
+        document.querySelectorAll('#todoColumn .task-card:not([style*="display: none"])').length;
+    document.getElementById('progressCount').textContent = 
+        document.querySelectorAll('#progressColumn .task-card:not([style*="display: none"])').length;
+    document.getElementById('reviewCount').textContent = 
+        document.querySelectorAll('#reviewColumn .task-card:not([style*="display: none"])').length;
+    document.getElementById('doneCount').textContent = 
+        document.querySelectorAll('#doneColumn .task-card:not([style*="display: none"])').length;
+}
+
+function initializeTaskChart() {
+    const ctx = document.getElementById('taskDistributionChart').getContext('2d');
+    const todoCount = document.querySelectorAll('#todoColumn .task-card').length;
+    const progressCount = document.querySelectorAll('#progressColumn .task-card').length;
+    const reviewCount = document.querySelectorAll('#reviewColumn .task-card').length;
+    const doneCount = document.querySelectorAll('#doneColumn .task-card').length;
+    
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['To Do', 'In Progress', 'Review', 'Done'],
+            datasets: [{
+                data: [todoCount, progressCount, reviewCount, doneCount],
+                backgroundColor: ['#6c757d', '#4361ee', '#ffc107', '#28a745'],
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 20,
+                        usePointStyle: true
+                    }
+                }
+            }
+        }
+    });
+}
+
+function setupDragAndDrop() {
+    const columns = document.querySelectorAll('.column-body');
+    columns.forEach(column => {
+        column.addEventListener('dragover', allowDrop);
+        column.addEventListener('dragleave', dragLeave);
+        column.addEventListener('drop', drop);
+    });
+}
+
+function exportTasks() {
+    // Export functionality placeholder
+    showToast('Export feature coming soon!', 'info');
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    
+    const container = document.querySelector('.toast-container') || createToastContainer();
+    container.appendChild(toast);
+    
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+    
+    toast.addEventListener('hidden.bs.toast', () => toast.remove());
+}
+
+function createToastContainer() {
+    const container = document.createElement('div');
+    container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+    document.body.appendChild(container);
+    return container;
+}
+</script>
+{% endblock %}

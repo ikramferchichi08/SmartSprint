@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - Projects{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'managerapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">Projects</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <a href="{% url 'managerapp:project_create' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-plus"></i> New Project
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Projects Grid -->
+            <div class="row">
+                {% for project in projects %}
+                <div class="col-md-4 mb-4">
+                    <div class="card project-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <h5 class="card-title mb-0">{{ project.name }}</h5>
+                                <span class="badge bg-{% if project.status == 'COMPLETED' %}success{% elif project.status == 'IN_PROGRESS' %}primary{% elif project.status == 'ON_HOLD' %}warning{% else %}secondary{% endif %}">
+                                    {{ project.get_status_display }}
+                                </span>
+                            </div>
+                            
+                            <p class="card-text text-muted small">{{ project.description|truncatechars:100 }}</p>
+                            
+                            <div class="project-info mb-3">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <small class="text-muted">Team</small>
+                                        <div class="fw-bold">{{ project.team.name }}</div>
+                                    </div>
+                                    <div class="col-6">
+                                        <small class="text-muted">Progress</small>
+                                        <div class="fw-bold">{{ project.get_project_progress|floatformat:0 }}%</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="progress mb-3" style="height: 5px;">
+                                <div class="progress-bar" style="width: {{ project.get_project_progress }}%"></div>
+                            </div>
+                            
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar"></i> {{ project.start_date|date:"M d, Y" }}
+                                </small>
+                                <small class="text-muted">
+                                    {{ project.get_total_sprints }} sprints
+                                </small>
+                            </div>
+                            
+                            <div class="mt-3">
+                                <a href="{% url 'managerapp:project_detail' project.id %}" class="btn btn-sm btn-outline-primary w-100">
+                                    <i class="fas fa-eye"></i> View Details
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12">
+                    <div class="alert alert-info">
+                        <i class="fas fa-folder-open fa-2x mb-3"></i>
+                        <h5>No Projects Yet</h5>
+                        <p class="mb-0">Create your first project to get started.</p>
+                        <a href="{% url 'managerapp:project_create' %}" class="btn btn-primary mt-3">
+                            <i class="fas fa-plus"></i> Create Project
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% load static %}
+<!-- Inclure le CSS dans le head de votre base.html -->
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+<nav id="sidebar" class="col-md-3 col-lg-2 d-md-block sidebar">
+    <div class="position-sticky">
+        <div class="sidebar-header p-4">
+            <div class="logo">
+                <h3 >SmartSprint</h3>
+            </div>
+            <div class="user-info mt-4">
+                <div class="user-avatar">{{ user.get_full_name }}</div>
+                <small class="text-muted">Administrator</small>
+            </div>
+        </div>
+        
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" 
+                   href="{% url 'adminapp:dashboard' %}">
+                    <i class="fas fa-home"></i>
+                    Dashboard
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'employee_management' %}active{% endif %}" 
+                   href="{% url 'adminapp:employee_management' %}">
+                    <i class="fas fa-users"></i>
+                    Employees
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'team_management' %}active{% endif %}" 
+                   href="{% url 'adminapp:team_management' %}">
+                    <i class="fas fa-user-friends"></i>
+                    Teams
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if request.resolver_match.url_name == 'performance_reviews' %}active{% endif %}" 
+                   href="{% url 'adminapp:performance_reviews' %}">
+                    <i class="fas fa-chart-bar"></i>
+                    Performance
+                </a>
+            </li>
+            
+            <li class="nav-item">
+                <a class="nav-link" href="{% url 'core:logout' %}">
+                    <i class="fas fa-sign-out-alt"></i>
+                    Logout
+                </a>
+            </li>
+        </ul>
+    </div>
+</nav>

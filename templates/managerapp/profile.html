@@ -1,0 +1,520 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - My Profile{% endblock %}
+
+{% block extra_css %}
+<style>
+    .avatar-circle-lg {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        font-weight: bold;
+    }
+    
+    .avatar-circle-sm {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    
+    .team-card {
+        transition: transform 0.2s;
+        border: 1px solid #e9ecef;
+    }
+    
+    .team-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    .profile-info .fas {
+        width: 20px;
+        text-align: center;
+    }
+    
+    .edit-mode {
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        padding: 20px;
+    }
+    
+    .toast-container {
+        z-index: 1060;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'managerapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <!-- Header -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">My Profile</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <button class="btn btn-sm btn-outline-primary" onclick="toggleEditMode()" id="editBtn">
+                        <i class="fas fa-edit"></i> Edit Profile
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3">
+                <div id="successToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+                    <div class="toast-header bg-success text-white">
+                        <strong class="me-auto">Success</strong>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+                    </div>
+                    <div class="toast-body">
+                        Profile updated successfully!
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <!-- Left Column: Profile Info -->
+                <div class="col-md-4">
+                    <!-- View Mode -->
+                    <div id="viewMode">
+                        <div class="card mb-4">
+                            <div class="card-body text-center">
+                                <div class="avatar-circle-lg bg-primary text-white mx-auto mb-3">
+                                    {{ employee.user.get_full_name|slice:":2"|upper }}
+                                </div>
+                                <h4 id="profileFullName">{{ employee.user.get_full_name }}</h4>
+                                <p class="text-muted" id="profileJobTitle">{{ employee.job_title }}</p>
+                                
+                                <div class="profile-info mt-4">
+                                    <div class="mb-3">
+                                        <i class="fas fa-envelope me-2 text-muted"></i>
+                                        <span id="profileEmail">{{ employee.user.email }}</span>
+                                    </div>
+                                    {% if employee.phone_number %}
+                                    <div class="mb-3">
+                                        <i class="fas fa-phone me-2 text-muted"></i>
+                                        <span id="profilePhone">{{ employee.phone_number }}</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if employee.department %}
+                                    <div class="mb-3">
+                                        <i class="fas fa-building me-2 text-muted"></i>
+                                        {{ employee.department.name }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="mb-3">
+                                        <i class="fas fa-calendar me-2 text-muted"></i>
+                                        Joined: {{ employee.hire_date|date:"M d, Y" }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Quick Stats -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="card-title mb-0">Manager Statistics</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-6 mb-3">
+                                        <div class="display-6">{{ managed_teams_count }}</div>
+                                        <small class="text-muted">Teams Managed</small>
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <div class="display-6">{{ managed_projects_count }}</div>
+                                        <small class="text-muted">Projects</small>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="display-6">{{ active_sprints_count }}</div>
+                                        <small class="text-muted">Active Sprints</small>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="display-6">{{ employee.user_type|title }}</div>
+                                        <small class="text-muted">Role</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Edit Mode (Hidden by default) -->
+                    <div id="editMode" class="edit-mode" style="display: none;">
+                        <form id="profileForm" onsubmit="updateProfile(event)">
+                            {% csrf_token %}
+                            
+                            <div class="text-center mb-4">
+                                <div class="avatar-circle-lg bg-primary text-white mx-auto mb-3">
+                                    {{ employee.user.get_full_name|slice:":2"|upper }}
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">First Name *</label>
+                                <input type="text" class="form-control" id="editFirstName" name="first_name" value="{{ employee.user.first_name }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Last Name *</label>
+                                <input type="text" class="form-control" id="editLastName" name="last_name" value="{{ employee.user.last_name }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="editEmail" name="email" value="{{ employee.user.email }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Job Title *</label>
+                                <input type="text" class="form-control" id="editJobTitle" name="job_title" value="{{ employee.job_title }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input type="text" class="form-control" id="editPhone" name="phone_number" value="{{ employee.phone_number|default:'' }}" placeholder="+1 (123) 456-7890">
+                            </div>
+                            
+                            <div class="d-flex justify-content-end gap-2">
+                                <button type="button" class="btn btn-secondary" onclick="toggleEditMode()">
+                                    Cancel
+                                </button>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save me-1"></i> Save
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Details & Bio -->
+                <div class="col-md-8">
+                    <!-- Bio - View Mode -->
+                    <div id="bioViewMode">
+                        <div class="card mb-4">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h6 class="card-title mb-0">About Me</h6>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="toggleBioEdit()">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                {% if employee.bio %}
+                                    <p id="profileBio">{{ employee.bio|linebreaks }}</p>
+                                {% else %}
+                                    <p class="text-muted" id="profileBio">No bio provided.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Bio - Edit Mode (Hidden by default) -->
+                    <div id="bioEditMode" class="card mb-4" style="display: none;">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">Edit About Me</h6>
+                        </div>
+                        <div class="card-body">
+                            <form id="bioForm" onsubmit="updateBio(event)">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <textarea class="form-control" id="editBio" name="bio" rows="6" placeholder="Tell us about yourself...">{{ employee.bio|default:'' }}</textarea>
+                                </div>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button type="button" class="btn btn-secondary" onclick="toggleBioEdit()">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-1"></i> Save Bio
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    
+                    <!-- Managed Teams -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">Managed Teams</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                {% for team in employee.managed_teams.all %}
+                                <div class="col-md-6 mb-3">
+                                    <div class="card team-card">
+                                        <div class="card-body">
+                                            <h6>{{ team.name }}</h6>
+                                            <p class="text-muted small mb-2">{{ team.description|truncatechars:60 }}</p>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div>
+                                                    <small class="text-muted">
+                                                        <i class="fas fa-users me-1"></i>
+                                                        {{ team.members.count }} members
+                                                    </small>
+                                                </div>
+                                                <a href="{% url 'managerapp:all_teams' %}" class="btn btn-sm btn-link">
+                                                    View
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <div class="col-12">
+                                    <div class="text-center py-4">
+                                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                                        <p class="text-muted">No teams managed.</p>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Recent Activity -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="card-title mb-0">Recent Activity</h6>
+                        </div>
+                        <div class="card-body">
+                            {% with activities=employee.user.activitylog_set.all|slice:":5" %}
+                                {% if activities %}
+                                    <div class="list-group list-group-flush">
+                                        {% for activity in activities %}
+                                        <div class="list-group-item border-0 px-0 py-2">
+                                            <div class="d-flex w-100 justify-content-between">
+                                                <h6 class="mb-1">{{ activity.get_action_type_display }}</h6>
+                                                <small class="text-muted">{{ activity.timestamp|timesince }} ago</small>
+                                            </div>
+                                            <p class="mb-1 small text-muted">{{ activity.details|truncatechars:100 }}</p>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                    <div class="text-center mt-3">
+                                        <a href="#" class="btn btn-sm btn-outline-secondary">
+                                            View All Activity
+                                        </a>
+                                    </div>
+                                {% else %}
+                                    <div class="text-center py-4">
+                                        <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                                        <p class="text-muted">No recent activity.</p>
+                                    </div>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let isEditMode = false;
+let isBioEditMode = false;
+
+function toggleEditMode() {
+    const viewMode = document.getElementById('viewMode');
+    const editMode = document.getElementById('editMode');
+    const editBtn = document.getElementById('editBtn');
+    
+    if (isEditMode) {
+        // Switch to view mode
+        viewMode.style.display = 'block';
+        editMode.style.display = 'none';
+        editBtn.innerHTML = '<i class="fas fa-edit"></i> Edit Profile';
+        editBtn.classList.remove('btn-primary');
+        editBtn.classList.add('btn-outline-primary');
+    } else {
+        // Switch to edit mode
+        viewMode.style.display = 'none';
+        editMode.style.display = 'block';
+        editBtn.innerHTML = '<i class="fas fa-times"></i> Cancel Edit';
+        editBtn.classList.remove('btn-outline-primary');
+        editBtn.classList.add('btn-primary');
+        
+        // Initialize form with current values
+        document.getElementById('editFirstName').value = document.getElementById('profileFullName').textContent.split(' ')[0];
+        document.getElementById('editLastName').value = document.getElementById('profileFullName').textContent.split(' ').slice(1).join(' ');
+        document.getElementById('editEmail').value = document.getElementById('profileEmail').textContent;
+        document.getElementById('editJobTitle').value = document.getElementById('profileJobTitle').textContent;
+        document.getElementById('editPhone').value = document.getElementById('profilePhone')?.textContent || '';
+    }
+    
+    isEditMode = !isEditMode;
+}
+
+function toggleBioEdit() {
+    const bioViewMode = document.getElementById('bioViewMode');
+    const bioEditMode = document.getElementById('bioEditMode');
+    
+    if (isBioEditMode) {
+        // Switch to view mode
+        bioViewMode.style.display = 'block';
+        bioEditMode.style.display = 'none';
+    } else {
+        // Switch to edit mode
+        bioViewMode.style.display = 'none';
+        bioEditMode.style.display = 'block';
+        
+        // Initialize bio form
+        const bioText = document.getElementById('profileBio').textContent;
+        document.getElementById('editBio').value = bioText === 'No bio provided.' ? '' : bioText;
+    }
+    
+    isBioEditMode = !isBioEditMode;
+}
+
+async function updateProfile(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    try {
+        const response = await fetch('{% url "managerapp:profile_update" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Update view mode with new data
+            document.getElementById('profileFullName').textContent = data.data.full_name;
+            document.getElementById('profileJobTitle').textContent = data.data.job_title;
+            document.getElementById('profileEmail').textContent = data.data.email;
+            
+            if (data.data.phone_number) {
+                if (!document.getElementById('profilePhone')) {
+                    // Create phone element if it doesn't exist
+                    const phoneDiv = document.querySelector('.profile-info').children[1];
+                    phoneDiv.innerHTML = `
+                        <i class="fas fa-phone me-2 text-muted"></i>
+                        <span id="profilePhone">${data.data.phone_number}</span>
+                    `;
+                } else {
+                    document.getElementById('profilePhone').textContent = data.data.phone_number;
+                }
+            }
+            
+            // Show success message
+            showToast('Profile updated successfully!', 'success');
+            
+            // Switch back to view mode
+            toggleEditMode();
+        } else {
+            showToast(data.error || 'Failed to update profile', 'error');
+        }
+    } catch (error) {
+        showToast('An error occurred. Please try again.', 'error');
+        console.error('Error:', error);
+    }
+}
+
+async function updateBio(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    try {
+        const response = await fetch('{% url "managerapp:profile_update" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Update bio view
+            const bioElement = document.getElementById('profileBio');
+            if (data.data.bio) {
+                bioElement.innerHTML = data.data.bio.replace(/\n/g, '<br>');
+                bioElement.classList.remove('text-muted');
+            } else {
+                bioElement.textContent = 'No bio provided.';
+                bioElement.classList.add('text-muted');
+            }
+            
+            // Show success message
+            showToast('Bio updated successfully!', 'success');
+            
+            // Switch back to view mode
+            toggleBioEdit();
+        } else {
+            showToast(data.error || 'Failed to update bio', 'error');
+        }
+    } catch (error) {
+        showToast('An error occurred. Please try again.', 'error');
+        console.error('Error:', error);
+    }
+}
+
+function showToast(message, type = 'info') {
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'assertive');
+    toast.setAttribute('aria-atomic', 'true');
+    
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    `;
+    
+    // Add to container
+    const container = document.querySelector('.toast-container');
+    container.appendChild(toast);
+    
+    // Show toast
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+    
+    // Remove toast after it's hidden
+    toast.addEventListener('hidden.bs.toast', () => {
+        toast.remove();
+    });
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if phone number exists
+    const phoneElement = document.getElementById('profilePhone');
+    if (!phoneElement) {
+        // Add placeholder for phone
+        const profileInfo = document.querySelector('.profile-info');
+        const phoneDiv = document.createElement('div');
+        phoneDiv.className = 'mb-3';
+        phoneDiv.innerHTML = `
+            <i class="fas fa-phone me-2 text-muted"></i>
+            <span id="profilePhone" class="text-muted">Not provided</span>
+        `;
+        profileInfo.insertBefore(phoneDiv, profileInfo.children[1]);
+    }
+});
+</script>
+{% endblock %}

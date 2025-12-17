@@ -1,0 +1,492 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - Calendar{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/employee_dashboard.css' %}">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
+<style>
+    .calendar-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .fc-toolbar-title {
+        font-size: 1.5rem;
+        color: #4361ee;
+    }
+    
+    .fc-button-primary {
+        background-color: #4361ee !important;
+        border-color: #4361ee !important;
+    }
+    
+    .event-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 12px;
+        font-weight: 500;
+        margin-right: 5px;
+    }
+    
+    .event-task { background-color: #e3f2fd; color: #1976d2; }
+    .event-meeting { background-color: #f3e5f5; color: #7b1fa2; }
+    .event-deadline { background-color: #ffebee; color: #d32f2f; }
+    .event-vacation { background-color: #e8f5e8; color: #388e3c; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'employeeapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">Calendar</h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.location.reload()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addEventModal">
+                            <i class="fas fa-plus"></i> Add Event
+                        </button>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-filter"></i> Filter
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" onclick="filterEvents('all')">Show All</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" onclick="filterEvents('task')">
+                                <span class="event-badge event-task">Tasks</span>
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="filterEvents('meeting')">
+                                <span class="event-badge event-meeting">Meetings</span>
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="filterEvents('deadline')">
+                                <span class="event-badge event-deadline">Deadlines</span>
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="filterEvents('vacation')">
+                                <span class="event-badge event-vacation">Vacations</span>
+                            </a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Calendar Stats -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="card-title text-muted">Today's Events</h6>
+                                    <h3 class="mb-0">{{ today_events_count }}</h3>
+                                </div>
+                                <div class="bg-primary text-white p-3 rounded">
+                                    <i class="fas fa-calendar-day fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="card-title text-muted">This Week</h6>
+                                    <h3 class="mb-0">{{ week_events_count }}</h3>
+                                </div>
+                                <div class="bg-success text-white p-3 rounded">
+                                    <i class="fas fa-calendar-week fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="card-title text-muted">Upcoming Deadlines</h6>
+                                    <h3 class="mb-0">{{ upcoming_deadlines_count }}</h3>
+                                </div>
+                                <div class="bg-warning text-white p-3 rounded">
+                                    <i class="fas fa-clock fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="card-title text-muted">Meetings</h6>
+                                    <h3 class="mb-0">{{ meetings_count }}</h3>
+                                </div>
+                                <div class="bg-info text-white p-3 rounded">
+                                    <i class="fas fa-users fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Calendar -->
+            <div class="calendar-container">
+                <div id="calendar"></div>
+            </div>
+            
+            <!-- Upcoming Events -->
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Upcoming Events</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="list-group">
+                                {% for event in upcoming_events %}
+                                <div class="list-group-item list-group-item-action">
+                                    <div class="d-flex w-100 justify-content-between align-items-center">
+                                        <div>
+                                            <span class="event-badge event-{{ event.type }}">{{ event.type|title }}</span>
+                                            <h6 class="mb-1">{{ event.title }}</h6>
+                                            <small class="text-muted">
+                                                <i class="fas fa-clock"></i> {{ event.start_time|time:"H:i" }} - {{ event.end_time|time:"H:i" }}
+                                            </small>
+                                        </div>
+                                        <small>{{ event.date|date:"M d" }}</small>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <div class="text-center py-3 text-muted">
+                                    <i class="fas fa-calendar-times fa-2x mb-2"></i>
+                                    <p>No upcoming events</p>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Today's Schedule</h5>
+                        </div>
+                        <div class="card-body">
+                            {% if todays_events %}
+                            <div class="timeline">
+                                {% for event in todays_events %}
+                                <div class="timeline-item mb-3">
+                                    <div class="timeline-marker bg-{{ event.type }}"></div>
+                                    <div class="timeline-content">
+                                        <div class="d-flex justify-content-between">
+                                            <h6 class="mb-1">{{ event.title }}</h6>
+                                            <small class="text-muted">{{ event.start_time|time:"H:i" }}</small>
+                                        </div>
+                                        <p class="mb-1 text-muted">{{ event.description|truncatechars:50 }}</p>
+                                        <small>
+                                            <span class="event-badge event-{{ event.type }}">{{ event.type|title }}</span>
+                                            {% if event.location %}
+                                            <i class="fas fa-map-marker-alt ms-2"></i> {{ event.location }}
+                                            {% endif %}
+                                        </small>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="text-center py-4 text-muted">
+                                <i class="fas fa-coffee fa-3x mb-3"></i>
+                                <h5>No events scheduled for today</h5>
+                                <p>Enjoy your day!</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Add Event Modal -->
+<div class="modal fade" id="addEventModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Event</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'employeeapp:calendar' %}" id="addEventForm">
+                {% csrf_token %}
+                <input type="hidden" name="add_event" value="1">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Event Title <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="title" required placeholder="Meeting with team, Task deadline, etc.">
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Start Date & Time <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control" name="start_datetime" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">End Date & Time <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control" name="end_datetime" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Event Type</label>
+                        <select class="form-select" name="event_type">
+                            <option value="task">Task</option>
+                            <option value="meeting">Meeting</option>
+                            <option value="deadline">Deadline</option>
+                            <option value="vacation">Vacation</option>
+                            <option value="personal">Personal</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="description" rows="3" placeholder="Event details..."></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Location</label>
+                        <input type="text" class="form-control" name="location" placeholder="Conference Room, Online, Office, etc.">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="all_day" id="allDayCheck">
+                            <label class="form-check-label" for="allDayCheck">All-day event</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Event</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Event Details Modal -->
+<div class="modal fade" id="eventDetailsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Event Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="eventDetailsContent">
+                <!-- Event details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-danger" id="deleteEventBtn">Delete Event</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+<script>
+// Initialize calendar
+document.addEventListener('DOMContentLoaded', function() {
+    const calendarEl = document.getElementById('calendar');
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        },
+        events: [
+            {% for event in calendar_events %}
+            {
+                id: '{{ event.id }}',
+                title: '{{ event.title }}',
+                start: '{{ event.start|date:"Y-m-d H:i:s" }}',
+                end: '{{ event.end|date:"Y-m-d H:i:s" }}',
+                color: getEventColor('{{ event.type }}'),
+                extendedProps: {
+                    type: '{{ event.type }}',
+                    description: '{{ event.description|escapejs }}',
+                    location: '{{ event.location|escapejs }}'
+                }
+            },
+            {% endfor %}
+        ],
+        eventClick: function(info) {
+            showEventDetails(info.event);
+        },
+        dateClick: function(info) {
+            // Set the clicked date in add event form
+            const startInput = document.querySelector('input[name="start_datetime"]');
+            const endInput = document.querySelector('input[name="end_datetime"]');
+            
+            if (startInput) {
+                startInput.value = info.dateStr + 'T09:00';
+            }
+            if (endInput) {
+                endInput.value = info.dateStr + 'T10:00';
+            }
+            
+            // Show add event modal
+            const modal = new bootstrap.Modal(document.getElementById('addEventModal'));
+            modal.show();
+        },
+        editable: true,
+        eventDrop: function(info) {
+            updateEventDate(info.event);
+        },
+        eventResize: function(info) {
+            updateEventDate(info.event);
+        }
+    });
+    
+    calendar.render();
+    
+    // Handle all-day checkbox
+    const allDayCheck = document.getElementById('allDayCheck');
+    if (allDayCheck) {
+        allDayCheck.addEventListener('change', function() {
+            const startInput = document.querySelector('input[name="start_datetime"]');
+            const endInput = document.querySelector('input[name="end_datetime"]');
+            
+            if (this.checked) {
+                startInput.type = 'date';
+                endInput.type = 'date';
+            } else {
+                startInput.type = 'datetime-local';
+                endInput.type = 'datetime-local';
+            }
+        });
+    }
+});
+
+// Get color based on event type
+function getEventColor(type) {
+    switch(type) {
+        case 'task': return '#2196f3';
+        case 'meeting': return '#9c27b0';
+        case 'deadline': return '#f44336';
+        case 'vacation': return '#4caf50';
+        case 'personal': return '#ff9800';
+        default: return '#757575';
+    }
+}
+
+// Show event details
+function showEventDetails(event) {
+    const content = document.getElementById('eventDetailsContent');
+    const deleteBtn = document.getElementById('deleteEventBtn');
+    
+    content.innerHTML = `
+        <h6>${event.title}</h6>
+        <p><strong>Type:</strong> <span class="event-badge event-${event.extendedProps.type}">${event.extendedProps.type}</span></p>
+        <p><strong>Start:</strong> ${event.start.toLocaleString()}</p>
+        <p><strong>End:</strong> ${event.end ? event.end.toLocaleString() : 'N/A'}</p>
+        ${event.extendedProps.description ? `<p><strong>Description:</strong><br>${event.extendedProps.description}</p>` : ''}
+        ${event.extendedProps.location ? `<p><strong>Location:</strong> ${event.extendedProps.location}</p>` : ''}
+    `;
+    
+    // Set up delete button
+    deleteBtn.onclick = function() {
+        if (confirm('Delete this event?')) {
+            deleteEvent(event.id);
+        }
+    };
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('eventDetailsModal'));
+    modal.show();
+}
+
+// Update event date (drag & drop)
+function updateEventDate(event) {
+    const formData = new FormData();
+    formData.append('event_id', event.id);
+    formData.append('start_datetime', event.start.toISOString().slice(0, 16));
+    if (event.end) {
+        formData.append('end_datetime', event.end.toISOString().slice(0, 16));
+    }
+    formData.append('update_event', '1');
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    fetch('{% url "employeeapp:calendar" %}', {
+        method: 'POST',
+        body: formData
+    });
+}
+
+// Delete event
+function deleteEvent(eventId) {
+    const formData = new FormData();
+    formData.append('event_id', eventId);
+    formData.append('delete_event', '1');
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    fetch('{% url "employeeapp:calendar" %}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (response.ok) {
+            location.reload();
+        }
+    });
+}
+
+// Filter events
+function filterEvents(type) {
+    const calendarApi = calendar.getApi();
+    
+    if (type === 'all') {
+        calendarApi.removeAllEventSources();
+        calendarApi.addEventSource(events);
+    } else {
+        const filteredEvents = events.filter(event => event.extendedProps.type === type);
+        calendarApi.removeAllEventSources();
+        calendarApi.addEventSource(filteredEvents);
+    }
+}
+
+// Set default datetime for new events (today, 9 AM)
+window.onload = function() {
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const startInput = document.querySelector('input[name="start_datetime"]');
+    const endInput = document.querySelector('input[name="end_datetime"]');
+    
+    if (startInput && !startInput.value) {
+        startInput.value = today + 'T09:00';
+    }
+    if (endInput && !endInput.value) {
+        endInput.value = today + 'T10:00';
+    }
+};
+</script>
+{% endblock %}

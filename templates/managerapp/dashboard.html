@@ -1,0 +1,386 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}SMARISPRINT - Manager Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card {
+        transition: transform 0.2s;
+        border: none;
+        border-radius: 10px;
+    }
+    
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+    
+    .card-icon {
+        font-size: 2.5rem;
+        opacity: 0.8;
+    }
+    
+    .project-card {
+        border-left: 4px solid #4361ee;
+    }
+    
+    .sprint-card {
+        border-left: 4px solid #4bb543;
+    }
+    
+    .task-card {
+        border-left: 4px solid #ffcc00;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        {% include 'managerapp/sidebar.html' %}
+        
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <!-- Header -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <div>
+                    <h1 class="h2">Dashboard</h1>
+                    <p class="text-muted">Welcome back, {{ user.get_full_name }}! Here's your overview.</p>
+                </div>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <a href="{% url 'managerapp:project_management' %}" class="btn btn-sm btn-primary me-2">
+                        <i class="fas fa-plus"></i> New Project
+                    </a>
+                    <a href="{% url 'managerapp:sprint_planning' %}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-rocket"></i> Plan Sprint
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Statistics Cards -->
+            <div class="row mb-4">
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card dashboard-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title text-white-50">Managed Teams</h6>
+                                    <h2 class="mb-0">{{ total_teams }}</h2>
+                                </div>
+                                <div class="card-icon">
+                                    <i class="fas fa-users"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card dashboard-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title text-white-50">Teams</h6>
+                                    <h2 class="mb-0">{{ all_teams }}</h2>
+                                </div>
+                                <div class="card-icon">
+                                    <i class="fas fa-user-tie"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card dashboard-card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title text-white-50">Active Sprints</h6>
+                                    <h2 class="mb-0">{{ active_sprints_count }}</h2>
+                                </div>
+                                <div class="card-icon">
+                                    <i class="fas fa-rocket"></i>
+                                </div>
+                            </div>
+                            <small class="text-white-50">Total: {{ all_sprints_count }} sprints</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card dashboard-card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title text-white-50">Overdue Tasks</h6>
+                                    <h2 class="mb-0">{{ overdue_tasks }}</h2>
+                                </div>
+                                <div class="card-icon">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Main Content -->
+            <div class="row">
+                <!-- Left Column: Projects & Sprints -->
+                <div class="col-lg-8">
+                    <!-- Recent Projects -->
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-project-diagram me-2"></i> Recent Projects
+                            </h5>
+                            <a href="{% url 'managerapp:project_management' %}" class="btn btn-sm btn-link">View All</a>
+                        </div>
+                        <div class="card-body">
+                            {% if projects %}
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Project Name</th>
+                                            <th>Team</th>
+                                            <th>Status</th>
+                                            <th>Progress</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for project in projects %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ project.name }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ project.description|truncatechars:50 }}</small>
+                                            </td>
+                                            <td>{{ project.team.name }}</td>
+                                            <td>
+                                                <span class="badge bg-{% if project.status == 'COMPLETED' %}success{% elif project.status == 'IN_PROGRESS' %}primary{% elif project.status == 'ON_HOLD' %}warning{% else %}secondary{% endif %}">
+                                                    {{ project.get_status_display }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="progress" style="height: 6px;">
+                                                    <div class="progress-bar" style="width: {{ project.get_project_progress }}%"></div>
+                                                </div>
+                                                <small>{{ project.get_project_progress|floatformat:0 }}%</small>
+                                            </td>
+                                            <td>
+                                                <a href="{% url 'managerapp:project_management' %}" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="text-center py-4">
+                                <i class="fas fa-project-diagram fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Projects Yet</h5>
+                                <p class="text-muted">Create your first project to get started.</p>
+                                <a href="{% url 'managerapp:project_management' %}" class="btn btn-primary">
+                                    <i class="fas fa-plus"></i> Manage Projects
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- All Sprints -->
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-rocket me-2"></i> All Sprints
+                            </h5>
+                            <a href="{% url 'managerapp:sprint_planning' %}" class="btn btn-sm btn-link">View All</a>
+                        </div>
+                        <div class="card-body">
+                            {% if sprints_with_progress %}
+                            <div class="row">
+                                {% for sprint_data in sprints_with_progress|slice:":4" %}
+                                <div class="col-md-6 mb-3">
+                                    <div class="card h-100" style="border-left: 4px solid 
+                                        {% if sprint_data.sprint.status == 'ACTIVE' %}#4bb543
+                                        {% elif sprint_data.sprint.status == 'COMPLETED' %}#4361ee
+                                        {% else %}#6c757d{% endif %}">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                                <h5 class="card-title mb-0">{{ sprint_data.sprint.name }}</h5>
+                                                <span class="badge bg-{% if sprint_data.sprint.status == 'ACTIVE' %}success
+                                                    {% elif sprint_data.sprint.status == 'COMPLETED' %}primary
+                                                    {% else %}secondary{% endif %}">
+                                                    {{ sprint_data.status_display }}
+                                                </span>
+                                            </div>
+                                            
+                                            <p class="text-muted small">{{ sprint_data.sprint.description|truncatechars:80 }}</p>
+                                            
+                                            <div class="mb-3">
+                                                <div class="d-flex justify-content-between mb-1">
+                                                    <small>Progress</small>
+                                                    <small>{{ sprint_data.progress|floatformat:0 }}%</small>
+                                                </div>
+                                                <div class="progress" style="height: 6px;">
+                                                    <div class="progress-bar 
+                                                        {% if sprint_data.sprint.status == 'COMPLETED' %}bg-primary
+                                                        {% else %}bg-success{% endif %}" 
+                                                        style="width: {{ sprint_data.progress }}%">
+                                                    </div>
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ sprint_data.completed_tasks }} of {{ sprint_data.total_tasks }} tasks completed
+                                                </small>
+                                            </div>
+                                            
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div>
+                                                    <small class="text-muted">
+                                                        <i class="fas fa-calendar"></i> 
+                                                        {{ sprint_data.sprint.start_date|date:"M d" }} - {{ sprint_data.sprint.end_date|date:"M d" }}
+                                                    </small>
+                                                </div>
+                                                <a href="{% url 'managerapp:sprint_detail' sprint_data.sprint.id %}" class="btn btn-sm btn-outline-primary">
+                                                    View
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            
+                            {% if sprints_with_progress|length > 4 %}
+                            <div class="text-center mt-3">
+                                <a href="{% url 'managerapp:sprint_planning' %}" class="btn btn-sm btn-outline-secondary">
+                                    Show More ({{ sprints_with_progress|length }} total)
+                                </a>
+                            </div>
+                            {% endif %}
+                            
+                            {% else %}
+                            <div class="text-center py-4">
+                                <i class="fas fa-rocket fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Sprints Yet</h5>
+                                <p class="text-muted">Create your first sprint to start tracking work.</p>
+                                <a href="{% url 'managerapp:sprint_planning' %}" class="btn btn-primary">
+                                    <i class="fas fa-plus"></i> Create Sprint
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right Column: Quick Stats & Actions -->
+                <div class="col-lg-4">
+                    
+                    <!-- Quick Actions -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-bolt me-2"></i> Quick Actions
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <a href="{% url 'managerapp:task_management' %}" class="btn btn-primary">
+                                    <i class="fas fa-tasks"></i> Task Management
+                                </a>
+                                <a href="{% url 'managerapp:all_teams' %}" class="btn btn-outline-primary">
+                                    <i class="fas fa-users"></i> Teams
+                                </a>
+                                <a href="{% url 'managerapp:all_employees' %}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-user-friends"></i> All Employees
+                                </a>
+                                <a href="{% url 'managerapp:profile' %}" class="btn btn-outline-info">
+                                    <i class="fas fa-user-tie"></i> My Profile
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Overdue Tasks -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-exclamation-triangle me-2"></i> Overdue Tasks
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            {% if overdue_tasks > 0 %}
+                            <div class="alert alert-warning">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="alert-heading mb-1">{{ overdue_tasks }} tasks overdue</h6>
+                                        <small>Take action to update or reassign these tasks.</small>
+                                    </div>
+                                    <a href="{% url 'managerapp:task_management' %}" class="btn btn-sm btn-warning">
+                                        Review
+                                    </a>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="text-center py-3">
+                                <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                                <h6 class="text-success">No Overdue Tasks</h6>
+                                <small class="text-muted">Great job! All tasks are on schedule.</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Team Performance Chart
+    const teamPerformance = JSON.parse('{{ team_performance|safe }}');
+    const ctx = document.getElementById('teamPerformanceChart').getContext('2d');
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: teamPerformance.map(t => t.name),
+            datasets: [{
+                label: 'Completion Rate (%)',
+                data: teamPerformance.map(t => t.performance),
+                backgroundColor: '#4361ee',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
